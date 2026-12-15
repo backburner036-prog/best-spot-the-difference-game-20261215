@@ -66,17 +66,17 @@ DC.drawHud = function (ctx, state) {
   DC.text(ctx, "Streak x" + state.streak + "   Hints " + state.hintsLeft,
     944, 72, 18, "#d8c69a", "left", "normal");
   // Cermin Gong meter: three pips and a little gong.
-  var gx = 1172, gy = 54;
+  var gx = 1172, gy = 58;
   ctx.beginPath(); ctx.arc(gx, gy, 26, 0, Math.PI * 2);
   ctx.fillStyle = state.gong >= 2 ? "#e8b64a" : "#8c6a24"; ctx.fill();
   ctx.beginPath(); ctx.arc(gx, gy, 10, 0, Math.PI * 2);
   ctx.fillStyle = "#5d4517"; ctx.fill();
   for (var i = 0; i < 3; i++) {
-    ctx.beginPath(); ctx.arc(gx - 22 + i * 22, gy + 34, 7, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(gx - 22 + i * 22, gy + 30, 6, 0, Math.PI * 2);
     ctx.fillStyle = i < state.gong ? "#ffd166" : "rgba(247,236,210,0.25)";
     ctx.fill();
   }
-  DC.text(ctx, "GONG", gx, gy - 34, 12, "#d8c69a", "center");
+  DC.text(ctx, "GONG", gx, gy - 32, 11, "#d8c69a", "center");
 };
 
 // Gold rings on both panels for every difference found, with a pulse.
@@ -107,7 +107,7 @@ DC.drawMarkers = function (ctx, state) {
     // Hint ring: white, dashed, shrinking.
     if (state.hintRing) {
       var hx = px + state.hintRing.x, hy = DC.PANEL.y + state.hintRing.y;
-      var hr = 52 + Math.sin(state.now / 180) * 8;
+      var hr = 44 + Math.sin(state.now / 180) * 6;
       ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2);
       ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4;
       ctx.setLineDash([12, 9]); ctx.stroke(); ctx.setLineDash([]);

@@ -90,7 +90,7 @@ DC.drawMap = function (ctx, state) {
       ctx.fillRect(r.x + 10, r.y + 12, 104, 92);
       DC.text(ctx, "LOCKED", r.x + 62, r.y + 58, 16, DC.CREAM, "center");
     }
-    DC.text(ctx, (i + 1) + ". " + scene.name, r.x + 124, r.y + 26, 15, DC.CREAM);
+    DC.text(ctx, (i + 1) + ". " + scene.name, r.x + 124, r.y + 26, 13.5, DC.CREAM);
     DC.text(ctx, scene.place, r.x + 124, r.y + 50, 13, "#d8c69a",
       "left", "normal");
     DC.text(ctx, scene.diffs + " differences", r.x + 124, r.y + 72, 15, "#ffd166");

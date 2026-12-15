@@ -29,7 +29,10 @@ DC.setupShot = function (state, shot) {
     state.score = 925; state.streak = 2; state.gong = 2;
     state.timeLeft = 13; state.hintsLeft = 1;
     var rest = state.differences.filter(function (d) { return !d.found; });
-    state.hintRing = { x: rest[0].x, y: rest[0].y, until: 999999999 };
+    var hinted = rest.filter(function (d) {
+      return d.x > 90 && d.x < 510 && d.y > 80 && d.y < 420;
+    })[0] || rest[0];
+    state.hintRing = { x: hinted.x, y: hinted.y, until: 999999999 };
     state.gongEcho = { quarter: 3, until: 999999999 };
     state.loupe = { x: 180, y: 150, side: 0, visible: true };
     DC.say(state, "CERMIN GONG! Its echo lights one quarter  (+10s)", 999999);
