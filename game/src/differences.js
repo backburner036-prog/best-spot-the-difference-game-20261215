@@ -1,117 +1,85 @@
-// differences.js — chooses which props differ between the two panels
-// and how. Six difference types, spread across the picture so the hunt
-// covers sky, landmark and ground: vanish, recolor, shift, resize,
-// lamp (lit <-> dark) and flip. Fair but not obvious: a changed prop
-// keeps its place in the scene's own palette and clutter.
-"use strict";
-var DC = window.DC || (window.DC = {});
+// Differences: six ways the right-hand mirror quietly lies. Each scene picks
+// well-spaced props and mutates one aspect — gone, recoloured, shifted,
+// resized, lamp toggled, or flipped — never a floating sticker.
+(function () {
+  'use strict';
+  var DC = window.DC = window.DC || {};
 
-DC.DIFF_TYPES = [
-  { id: "vanish",  name: "Vanished",     hint: "something that was there is gone" },
-  { id: "recolor", name: "Recoloured",   hint: "the same thing, a different colour" },
-  { id: "shift",   name: "Shifted",      hint: "it moved a step sideways" },
-  { id: "resize",  name: "Resized",      hint: "it grew, or it shrank" },
-  { id: "lamp",    name: "Lamp toggled", hint: "a light went out, or came on" },
-  { id: "flip",    name: "Turned round", hint: "it now faces the other way" }
-];
+  DC.DIFF_TYPES = [
+    { id: 'vanish',  label: 'Vanished',     blurb: 'A prop is simply gone' },
+    { id: 'recolor', label: 'Recoloured',   blurb: 'Same prop, new colour' },
+    { id: 'shift',   label: 'Shifted',      blurb: 'It slid sideways' },
+    { id: 'resize',  label: 'Resized',      blurb: 'Bigger or smaller' },
+    { id: 'lamp',    label: 'Lamp toggled', blurb: 'Lit becomes dark' },
+    { id: 'flip',    label: 'Flipped',      blurb: 'It faces the other way' }
+  ];
 
-var KIND_NOUN = {
-  tree: "tree", palm: "palm", lantern: "lantern", bird: "bird",
-  kite: "kite", flag: "flag", flower: "flower", stone: "stone",
-  boat: "boat sail", stall: "market stall", umbrella: "umbrella",
-  drum: "gamelan drum", house: "house roof", dragon: "dragon"
-};
+  // Which props can carry which lie convincingly.
+  var SUITS = {
+    vanish:  null, // anything can disappear
+    recolor: ['kite', 'flag', 'flower', 'umbrella', 'stall', 'lantern', 'boat', 'house'],
+    shift:   ['bird', 'kite', 'boat', 'komodo', 'lantern', 'flower', 'rock'],
+    resize:  ['tree', 'palm', 'rock', 'flower', 'umbrella', 'gong', 'house', 'komodo'],
+    lamp:    ['lantern', 'gong', 'house'],
+    flip:    ['bird', 'kite', 'boat', 'flag', 'komodo', 'palm']
+  };
 
-// Picks `scene.diffs` props spread over the panel: the prop list is
-// sorted by height, so stepping through it in strides samples sky,
-// middle and ground alike. Returns difference records with the panel
-// coordinates a click must land near.
-DC.chooseDifferences = function (scene, sceneIndex, props) {
-  var rand = DC.seededRandom(DC.sceneSeed(sceneIndex) + 101);
-  var chosen = [];
-  var used = {};
-  var guard = 0;
-  while (chosen.length < scene.diffs && guard < 400) {
-    guard++;
-    var idx = Math.floor(rand() * props.length);
-    if (used[idx]) continue;
-    var p = props[idx];
-    var tooClose = false;
-    for (var i = 0; i < chosen.length; i++) {
-      var q = props[chosen[i].propIndex];
-      var dx = p.x - q.x, dy = p.y - q.y;
-      if (dx * dx + dy * dy < 95 * 95) { tooClose = true; break; }
-    }
-    if (tooClose) continue;
-    used[idx] = true;
-    var type = DC.DIFF_TYPES[chosen.length % DC.DIFF_TYPES.length];
-    if (type.id === "lamp" && p.kind !== "lantern" && p.kind !== "house") {
-      type = DC.DIFF_TYPES[1]; // recolor stands in where no lamp burns
-    }
-    if (type.id === "flip" && (p.kind === "flower" || p.kind === "stone" ||
-        p.kind === "drum" || p.kind === "lantern")) {
-      type = DC.DIFF_TYPES[3]; // resize stands in for symmetric props
-    }
-    chosen.push({
-      propIndex: idx,
-      type: type.id,
-      typeName: type.name,
-      x: p.x, y: p.y,
-      label: "the " + (KIND_NOUN[p.kind] || p.kind) + " " +
-        { vanish: "vanished", recolor: "changed colour",
-          shift: "shifted sideways", resize: "changed size",
-          lamp: p.lit ? "went dark" : "lit up",
-          flip: "turned round" }[type.id],
-      found: false
-    });
+  function clone(p) {
+    return { type: p.type, x: p.x, y: p.y, s: p.s, color: p.color,
+             flip: p.flip, lit: p.lit, phase: p.phase };
   }
-  return chosen;
-};
 
-// The right panel's version of a prop: mutated when it carries a
-// difference, itself otherwise, null when it vanished.
-DC.mutatedProp = function (differences, prop, index) {
-  for (var i = 0; i < differences.length; i++) {
-    var d = differences[i];
-    if (d.propIndex !== index) continue;
-    var p = { kind: prop.kind, x: prop.x, y: prop.y, size: prop.size,
-      color: prop.color, flip: prop.flip, lit: prop.lit };
-    if (d.type === "vanish") return null;
-    if (d.type === "recolor") {
-      var at = DC.PROP_COLORS.indexOf(prop.color);
-      p.color = DC.PROP_COLORS[(at + 4) % DC.PROP_COLORS.length];
-    } else if (d.type === "shift") {
-      p.x = prop.x + (prop.x < 300 ? 34 : -34);
-      d.x = prop.x; // the ring sits between the two positions
-    } else if (d.type === "resize") {
-      p.size = Math.round(prop.size * 1.75);
-    } else if (d.type === "lamp") {
-      p.lit = !prop.lit;
-    } else if (d.type === "flip") {
-      p.flip = -prop.flip;
+  // Apply one mutation to a cloned prop; returns the click target centre
+  // (midpoint for a shift, so either picture can be clicked fairly).
+  function mutate(prop, type, rand) {
+    var target = { x: prop.x, y: prop.y };
+    if (type === 'vanish') prop.gone = true;
+    else if (type === 'recolor') {
+      var others = DC.PALETTE.filter(function (col) { return col !== prop.color; });
+      prop.color = others[Math.floor(rand() * others.length)];
+    } else if (type === 'shift') {
+      var dx = (prop.x < 300 ? 1 : -1) * (40 + rand() * 14);
+      target.x = prop.x + dx / 2; prop.x += dx;
+    } else if (type === 'resize') prop.s *= (rand() < 0.5 ? 1.6 : 0.58);
+    else if (type === 'lamp') prop.lit = !prop.lit;
+    else if (type === 'flip') prop.flip = -prop.flip;
+    return target;
+  }
+
+  // Build one scene: left props, right props (mutated clones), diff list.
+  DC.buildScene = function (scene) {
+    var rand = DC.rng(scene.seed * 7 + 13);
+    var left = DC.makeProps(scene);
+    var right = left.map(clone);
+    var diffs = [], used = [];
+
+    // Rotate through the six lie types so every scene shows variety.
+    var order = DC.DIFF_TYPES.map(function (d) { return d.id; });
+    var start = Math.floor(rand() * order.length);
+    order = order.slice(start).concat(order.slice(0, start));
+
+    for (var i = 0; i < scene.diffs; i++) {
+      var type = order[i % order.length];
+      var suits = SUITS[type];
+      var candidates = left.map(function (p, idx) { return idx; }).filter(function (idx) {
+        if (used.indexOf(idx) >= 0) return false;
+        if (suits && suits.indexOf(left[idx].type) < 0) return false;
+        return diffs.every(function (d) {
+          var dx = d.x - left[idx].x, dy = d.y - left[idx].y;
+          return dx * dx + dy * dy > 96 * 96;
+        });
+      });
+      if (!candidates.length) { // relax: any unused prop, any type fallback
+        candidates = left.map(function (p, idx) { return idx; })
+          .filter(function (idx) { return used.indexOf(idx) < 0; });
+        type = 'vanish';
+      }
+      var pick = candidates[Math.floor(rand() * candidates.length)];
+      used.push(pick);
+      var target = mutate(right[pick], type, rand);
+      diffs.push({ index: i, propIndex: pick, type: type, propType: left[pick].type,
+                   x: target.x, y: target.y });
     }
-    return p;
-  }
-  return prop;
-};
-
-DC.remainingCount = function (differences) {
-  var left = 0;
-  for (var i = 0; i < differences.length; i++) {
-    if (!differences[i].found) left++;
-  }
-  return left;
-};
-
-// Nearest unfound difference within `radius` of a panel point, or null.
-DC.differenceAt = function (differences, x, y, radius) {
-  var best = null, bestDist = radius * radius;
-  for (var i = 0; i < differences.length; i++) {
-    var d = differences[i];
-    if (d.found) continue;
-    var dx = x - d.x, dy = y - d.y;
-    var dist = dx * dx + dy * dy;
-    if (dist <= bestDist) { best = d; bestDist = dist; }
-  }
-  return best;
-};
+    return { scene: scene, left: left, right: right, diffs: diffs };
+  };
+})();

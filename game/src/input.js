@@ -1,144 +1,86 @@
-// input.js — mouse and keyboard. Click either picture to mark; arrow
-// keys (or WASD) move the loupe and Enter/Space marks where it sits;
-// H hint, N next scene, R retry, P pause, M mute, Esc back to the map.
-"use strict";
-var DC = window.DC || (window.DC = {});
+// Input: mouse clicks on either mirror, a keyboard loupe for precision,
+// and single-key commands. Every action funnels into state.js functions.
+(function () {
+  'use strict';
+  var DC = window.DC = window.DC || {};
+  var S = DC.state;
 
-DC.canvasPoint = function (canvas, event) {
-  var rect = canvas.getBoundingClientRect();
-  return {
-    x: (event.clientX - rect.left) * canvas.width / rect.width,
-    y: (event.clientY - rect.top) * canvas.height / rect.height
+  function inside(b, x, y) {
+    return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  }
+
+  DC.doAction = function (id) {
+    if (id === 'hint') DC.useHint();
+    else if (id === 'pause') { if (!S.over) S.paused = !S.paused; }
+    else if (id === 'map') { S.screen = 'map'; S.paused = false; }
+    else if (id === 'codex') S.screen = S.screen === 'codex' ? 'map' : 'codex';
+    else if (id === 'next') {
+      var nxt = Math.min(DC.SCENES.length - 1, S.sceneIdx + 1);
+      if (S.over && !S.won) DC.startScene(S.sceneIdx);
+      else if (nxt < DC.save.unlocked || S.won) DC.startScene(nxt);
+      else DC.say('Finish this scene to unlock the next postcard.');
+    } else if (id === 'retry') DC.startScene(S.sceneIdx);
+    DC.sfx.click();
   };
-};
 
-// Which panel a canvas point falls in: {side, x, y} in panel coords.
-DC.panelPoint = function (pt) {
-  var y = pt.y - DC.PANEL.y;
-  if (y < 0 || y > DC.PANEL.h) return null;
-  if (pt.x >= DC.PANEL.leftX && pt.x <= DC.PANEL.leftX + DC.PANEL.w) {
-    return { side: 0, x: pt.x - DC.PANEL.leftX, y: y };
-  }
-  if (pt.x >= DC.PANEL.rightX && pt.x <= DC.PANEL.rightX + DC.PANEL.w) {
-    return { side: 1, x: pt.x - DC.PANEL.rightX, y: y };
-  }
-  return null;
-};
-
-function inside(pt, r) {
-  return pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
-}
-
-DC.handleClick = function (state, pt) {
-  DC.audioWake();
-  if (state.screen === "codex") { state.screen = "map"; return; }
-  if (state.screen === "map") {
-    for (var d = 0; d < DC.DIFFICULTIES.length; d++) {
-      if (inside(pt, DC.difficultyRect(d))) {
-        state.difficulty = DC.DIFFICULTIES[d];
-        DC.audioClick();
-        return;
-      }
-    }
-    if (inside(pt, DC.codexButtonRect())) {
-      state.screen = "codex"; DC.audioClick(); return;
-    }
-    for (var i = 0; i < DC.SCENES.length; i++) {
-      if (inside(pt, DC.mapCardRect(i))) {
-        if (i + 1 <= state.save.unlocked) {
-          DC.startScene(state, i, state.difficulty);
-          DC.audioClick();
-        }
-        return;
-      }
-    }
-    return;
-  }
-  // Play screen: bottom buttons first, then the pictures.
-  for (var b = 0; b < DC.BUTTONS.length; b++) {
-    var btn = DC.BUTTONS[b];
-    var w = btn.id === "next" ? 160 : 140;
-    if (inside(pt, { x: btn.x, y: 640, w: w, h: 48 })) {
-      if (btn.id === "hint") DC.useHint(state);
-      else if (btn.id === "pause") state.paused = !state.paused;
-      else if (btn.id === "map") state.screen = "map";
-      else if (btn.id === "next") {
-        if (state.finished === "won") DC.nextScene(state);
-        else DC.say(state, "Finish this scene first — " +
-          DC.remainingCount(state.differences) + " to go");
-      }
+  DC.handleClick = function (x, y) {
+    if (S.screen === 'map') {
+      var db = DC.difficultyButtons().filter(function (b) { return inside(b, x, y); })[0];
+      if (db) { S.difficulty = db.id; DC.sfx.click(); return; }
+      var card = DC.mapCards().filter(function (cd) { return inside(cd, x, y); })[0];
+      if (card && card.i < DC.save.unlocked) DC.startScene(card.i);
       return;
     }
-  }
-  var pp = DC.panelPoint(pt);
-  if (pp) {
-    state.loupe = { x: pp.x, y: pp.y, side: pp.side, visible: true };
-    DC.markAt(state, pp.x, pp.y, pp.side);
-  }
-};
+    if (S.screen === 'codex') { S.screen = 'map'; return; }
+    // Play screen: overlay buttons first, then bottom bar, then panels.
+    var ob = DC.overlayButtons().filter(function (b) { return inside(b, x, y); })[0];
+    if (ob) { DC.doAction(ob.id); return; }
+    if (S.paused || S.over) return;
+    var bb = DC.playButtons().filter(function (b) { return inside(b, x, y); })[0];
+    if (bb) { DC.doAction(bb.id); return; }
+    [DC.PANEL.leftX, DC.PANEL.rightX].forEach(function (px, panel) {
+      if (x >= px && x <= px + DC.PANEL.w && y >= DC.PANEL.y && y <= DC.PANEL.y + DC.PANEL.h)
+        DC.markAt(panel, x - px, y - DC.PANEL.y);
+    });
+  };
 
-DC.handleMove = function (state, pt) {
-  if (state.screen !== "play") return;
-  var pp = DC.panelPoint(pt);
-  if (pp) state.loupe = { x: pp.x, y: pp.y, side: pp.side, visible: true };
-};
-
-DC.handleKey = function (state, key) {
-  DC.audioWake();
-  var k = key.toLowerCase();
-  if (k === "m") { DC.audioMuted = !DC.audioMuted; return; }
-  if (state.screen === "codex") {
-    if (k === "escape") state.screen = "map";
-    return;
-  }
-  if (state.screen === "map") {
-    if (k === "c") state.screen = "codex";
-    if (k === "enter" || k === " ") {
-      DC.startScene(state, Math.min(state.save.unlocked - 1, 11),
-        state.difficulty);
+  DC.handleKey = function (key) {
+    var k = key.toLowerCase();
+    if (k === 'm') { DC.muted = !DC.muted; DC.say(DC.muted ? 'Sound off.' : 'Sound on.'); return; }
+    if (k === 'c' && S.screen !== 'play') { DC.doAction('codex'); return; }
+    if (k === 'escape') {
+      if (S.screen === 'play') DC.doAction('map');
+      else if (S.screen === 'codex') S.screen = 'map';
+      return;
     }
-    return;
-  }
-  var step = 22;
-  if (k === "arrowleft" || k === "a") {
-    state.loupe.x = Math.max(8, state.loupe.x - step); state.loupe.visible = true;
-  } else if (k === "arrowright" || k === "d") {
-    state.loupe.x = Math.min(DC.PANEL.w - 8, state.loupe.x + step);
-    state.loupe.visible = true;
-  } else if (k === "arrowup" || k === "w") {
-    state.loupe.y = Math.max(8, state.loupe.y - step); state.loupe.visible = true;
-  } else if (k === "arrowdown" || k === "s") {
-    state.loupe.y = Math.min(DC.PANEL.h - 8, state.loupe.y + step);
-    state.loupe.visible = true;
-  } else if (k === "tab") {
-    state.loupe.side = 1 - state.loupe.side; state.loupe.visible = true;
-  } else if (k === "enter" || k === " ") {
-    DC.markAt(state, state.loupe.x, state.loupe.y, state.loupe.side);
-  } else if (k === "h") {
-    DC.useHint(state);
-  } else if (k === "p") {
-    state.paused = !state.paused;
-  } else if (k === "n") {
-    if (state.finished === "won") DC.nextScene(state);
-    else DC.say(state, "Finish this scene first — " +
-      DC.remainingCount(state.differences) + " to go");
-  } else if (k === "r") {
-    DC.startScene(state, state.sceneIndex, state.difficulty);
-  } else if (k === "escape") {
-    state.screen = "map";
-  }
-};
+    if (S.screen !== 'play') return;
+    var loupe = S.loupe, step = 18;
+    if (k === 'arrowleft' || k === 'a') { loupe.x = Math.max(8, loupe.x - step); loupe.visible = true; }
+    else if (k === 'arrowright' || k === 'd') { loupe.x = Math.min(592, loupe.x + step); loupe.visible = true; }
+    else if (k === 'arrowup' || k === 'w') { loupe.y = Math.max(8, loupe.y - step); loupe.visible = true; }
+    else if (k === 'arrowdown' || k === 's') { loupe.y = Math.min(492, loupe.y + step); loupe.visible = true; }
+    else if (k === 'tab') { loupe.panel = 1 - loupe.panel; loupe.visible = true; }
+    else if (k === 'enter' || k === ' ') { loupe.visible = true; DC.markAt(loupe.panel, loupe.x, loupe.y); }
+    else if (k === 'h') DC.useHint();
+    else if (k === 'n') DC.doAction('next');
+    else if (k === 'r') DC.doAction('retry');
+    else if (k === 'p') DC.doAction('pause');
+  };
 
-DC.attachInput = function (canvas, state) {
-  canvas.addEventListener("click", function (e) {
-    DC.handleClick(state, DC.canvasPoint(canvas, e));
-  });
-  canvas.addEventListener("mousemove", function (e) {
-    DC.handleMove(state, DC.canvasPoint(canvas, e));
-  });
-  window.addEventListener("keydown", function (e) {
-    if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright", "tab"]
-        .indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
-    DC.handleKey(state, e.key);
-  });
-};
+  DC.bindInput = function (canvas) {
+    function pos(e) {
+      var r = canvas.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * 1280 / r.width,
+               y: (e.clientY - r.top) * 720 / r.height };
+    }
+    canvas.addEventListener('mousemove', function (e) { S.mouse = pos(e); });
+    canvas.addEventListener('click', function (e) {
+      var p = pos(e); S.mouse = p; DC.handleClick(p.x, p.y);
+    });
+    window.addEventListener('keydown', function (e) {
+      if (['Tab', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) >= 0)
+        e.preventDefault();
+      DC.handleKey(e.key);
+    });
+  };
+})();

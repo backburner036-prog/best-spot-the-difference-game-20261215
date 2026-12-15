@@ -5,33 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dua Cermin Nusantara — 12 Scenes, 108 Differences, One Archipelago Hunt</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #17102a; color: #f7ecd2;
+  html, body { margin: 0; padding: 0; background: #171126; color: #f3e9d2;
     font-family: Georgia, "Times New Roman", serif; }
-  #wrap { max-width: 1280px; margin: 0 auto; padding: 8px; box-sizing: border-box; }
-  canvas { display: block; width: 100%; height: auto; border: 2px solid #c9a24a;
-    border-radius: 10px; background: #17102a; cursor: crosshair; }
-  p.howto { font-size: 15px; line-height: 1.55; color: #d8c69a; }
-  #autotest-result { display: none; }
+  main { max-width: 1280px; margin: 0 auto; padding: 10px; box-sizing: border-box; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 10px;
+    box-shadow: 0 12px 44px rgba(0,0,0,0.55); cursor: crosshair; }
+  section { max-width: 920px; margin: 18px auto 34px; line-height: 1.55; font-size: 17px; }
+  h1 { font-size: 26px; color: #ffd166; margin: 8px 0; }
+  h2 { font-size: 20px; color: #ffd166; margin: 20px 0 6px; }
+  kbd { background: #33284d; border: 1px solid #c9a44a; border-radius: 4px;
+    padding: 0 6px; font-family: inherit; }
+  #autotest-result { font-weight: bold; color: #9fd8c9; }
 </style>
 </head>
 <body>
-<div id="wrap">
+<main>
   <canvas id="game" width="1280" height="720"></canvas>
-  <p class="howto"><strong>How to play:</strong> two near-identical pictures of the archipelago
-  stand side by side. Click a difference on either picture to ring it in gold on both.
-  A wrong click costs 5 seconds. Arrow keys move the loupe, Enter or Space marks,
-  H spends a hint, N moves on, P pauses, M mutes. Three finds in a row fill the
-  <strong>Cermin Gong</strong>: the great gong strikes, its echo lights the quarter of the
-  scene where one last difference hides, and the clock gains 10 seconds.
-  Twelve scenes, 108 differences, three difficulties — find them all.</p>
-  <div id="autotest-result"></div>
-</div>
+  <p id="autotest-result"></p>
+  <section>
+    <h1>Dua Cermin Nusantara</h1>
+    <p>Two mirrors of the archipelago hang side by side — but the right-hand
+    mirror lies. Hunt <strong>108 differences across 12 hand-drawn scenes</strong>:
+    Borobudur at dawn, Bali's rice terraces, a batik market, prau harbour,
+    Lake Toba, a wayang stage, Komodo Island, Mount Bromo, Prambanan,
+    Raja Ampat, Toraja saddle roofs and Malioboro at night. Every picture is
+    painted by code; no image files, no network, no downloads.</p>
+    <h2>How to play</h2>
+    <p>Click a difference in <em>either</em> mirror. Gold rings mark what you
+    found; the big counter shows how many remain. A wrong click costs
+    5 seconds, 40 points and your streak. Hints draw a white ring for
+    60 points. Three finds in a row strike the <strong>Cermin Gong</strong>:
+    its echo lights the quadrant hiding one remaining difference and grants
+    +10 seconds. Finish a scene to earn 1–3 stars and unlock the next
+    postcard. Progress is saved in your browser.</p>
+    <p>The mirror lies six ways: a prop <em>vanishes</em>, is <em>recoloured</em>,
+    <em>shifted</em>, <em>resized</em>, its <em>lamp toggles</em>, or it is
+    <em>flipped</em>. The Codex (press <kbd>C</kbd> on the map) collects all
+    twelve postcards and the legend of the six lies.</p>
+    <h2>Controls</h2>
+    <p>Mouse click to mark. Keyboard: <kbd>←↑↓→</kbd>/<kbd>WASD</kbd> move the
+    brass loupe, <kbd>Tab</kbd> swap mirror, <kbd>Enter</kbd>/<kbd>Space</kbd>
+    mark, <kbd>H</kbd> hint, <kbd>N</kbd> next scene, <kbd>R</kbd> retry,
+    <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>Esc</kbd> map.
+    Three difficulties: Relaxed (no timer, 5 hints), Classic (150s, 3 hints),
+    Expert (95s, 2 hints, tighter clicks). Sound is a synthesized gamelan
+    ladder that climbs with your streak.</p>
+  </section>
+</main>
 <script src="src/scenes.js"></script>
 <script src="src/props.js"></script>
 <script src="src/paint.js"></script>
 <script src="src/differences.js"></script>
-<script src="src/state.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/state.js"></script>
 <script src="src/hud.js"></script>
 <script src="src/screens.js"></script>
 <script src="src/input.js"></script>

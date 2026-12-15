@@ -1,110 +1,61 @@
-// scenes.js — the twelve archipelago scenes of Dua Cermin Nusantara.
-// Each scene names its landmark painter, its sky-to-ground palette, the
-// prop kinds that populate it, and how many differences hide in it.
-// Difference counts rise 7 to 11 across the campaign and sum to 108.
-"use strict";
-var DC = window.DC || (window.DC = {});
+// Dua Cermin Nusantara — scene catalogue: twelve postcards of the archipelago.
+// Each scene carries its own dusk palette, landmark silhouette and prop mix;
+// the difference count climbs 7 -> 11 so the hunt tightens as you travel east.
+(function () {
+  'use strict';
+  var DC = window.DC = window.DC || {};
 
-DC.SCENES = [
-  { id: "borobudur", name: "Borobudur at Dawn", place: "Magelang, Java",
-    landmark: "borobudur", diffs: 7, time: 150,
-    sky: ["#2b1b4d", "#7a3b69", "#e88a4e"], far: "#4a2c5a", mid: "#5d7a4a",
-    ground: "#3f6038", water: null, sun: "#ffd98a", sunX: 0.78, sunY: 0.30,
-    props: ["tree", "lantern", "bird", "flower", "stone", "kite", "flag"],
-    blurb: "Nine terraces of stone, seventy-two latticed stupas, one quiet dawn." },
-  { id: "bali", name: "Bali Rice Terraces", place: "Tegallalang, Bali",
-    landmark: "terraces", diffs: 7, time: 150,
-    sky: ["#1d3a5f", "#3f7f8c", "#f2c879"], far: "#2e5d50", mid: "#57a04b",
-    ground: "#79b84f", water: "#bfe3d8", sun: "#ffe9a8", sunX: 0.18, sunY: 0.24,
-    props: ["palm", "bird", "flower", "umbrella", "kite", "lantern", "flag"],
-    blurb: "Mirror paddies step down the hill below the split gate." },
-  { id: "batik", name: "Batik Market Morning", place: "Solo, Java",
-    landmark: "market", diffs: 8, time: 165,
-    sky: ["#3a2358", "#96506b", "#f4a259"], far: "#5a3550", mid: "#7a4a3a",
-    ground: "#6b4a35", water: null, sun: "#ffdf9e", sunX: 0.85, sunY: 0.22,
-    props: ["stall", "umbrella", "lantern", "flag", "flower", "drum", "bird"],
-    blurb: "Mega mendung cloth, brass lamps and coffee steam over the stalls." },
-  { id: "prau", name: "Prau Harbour", place: "Sunda Kelapa, Jakarta",
-    landmark: "harbour", diffs: 8, time: 165,
-    sky: ["#14264a", "#2e5f7a", "#e9b872"], far: "#274b63", mid: "#2f6f6a",
-    ground: "#7a5c3e", water: "#2a7f8f", sun: "#ffd98a", sunX: 0.50, sunY: 0.26,
-    props: ["boat", "lantern", "bird", "flag", "kite", "stone", "flower"],
-    blurb: "Tall-masted pinisi schooners lean over the old harbour water." },
-  { id: "toba", name: "Lake Toba Mirror", place: "Samosir, Sumatra",
-    landmark: "toba", diffs: 9, time: 180,
-    sky: ["#1b2a52", "#4a6fa5", "#f0c987"], far: "#33506e", mid: "#3d6b52",
-    ground: "#4a7a4f", water: "#3d84a8", sun: "#ffe4a3", sunX: 0.24, sunY: 0.28,
-    props: ["boat", "tree", "bird", "flower", "lantern", "house", "kite"],
-    blurb: "A lake inside a volcano, an island inside the lake." },
-  { id: "wayang", name: "Wayang Night Stage", place: "Yogyakarta, Java",
-    landmark: "wayang", diffs: 9, time: 180,
-    sky: ["#120e2e", "#33255e", "#8c4a6b"], far: "#241a45", mid: "#3a2a55",
-    ground: "#2e2145", water: null, sun: "#f7ecd2", sunX: 0.82, sunY: 0.18,
-    props: ["lantern", "drum", "flag", "flower", "tree", "bird", "stone"],
-    blurb: "The dalang lifts the gunungan; the gamelan begins to breathe." },
-  { id: "komodo", name: "Komodo Shore", place: "Rinca, Flores",
-    landmark: "komodo", diffs: 9, time: 180,
-    sky: ["#274b73", "#5f9ea6", "#f6d492"], far: "#7a8a5a", mid: "#a8a05e",
-    ground: "#c9b078", water: "#35a3a5", sun: "#fff0b0", sunX: 0.70, sunY: 0.20,
-    props: ["dragon", "palm", "boat", "bird", "stone", "flower", "flag"],
-    blurb: "Dragons doze on the warm sand between the lontar palms." },
-  { id: "bromo", name: "Bromo Ash Sea", place: "East Java",
-    landmark: "bromo", diffs: 10, time: 195,
-    sky: ["#2a183f", "#8c4460", "#f2994a"], far: "#5a3a52", mid: "#6e5560",
-    ground: "#8a7a72", water: null, sun: "#ffb35c", sunX: 0.30, sunY: 0.34,
-    props: ["stone", "tree", "bird", "lantern", "flag", "flower", "kite"],
-    blurb: "A smoking crater in a sea of ash, watched by Mount Batok." },
-  { id: "prambanan", name: "Prambanan Spires", place: "Sleman, Java",
-    landmark: "prambanan", diffs: 10, time: 195,
-    sky: ["#1e2c55", "#6b4a7a", "#eda35e"], far: "#43355e", mid: "#4f6b45",
-    ground: "#3d5c3a", water: null, sun: "#ffd98a", sunX: 0.14, sunY: 0.30,
-    props: ["tree", "lantern", "bird", "flower", "stone", "flag", "kite"],
-    blurb: "Trimurti towers rise like stone flames over the plain." },
-  { id: "rajaampat", name: "Raja Ampat Karsts", place: "West Papua",
-    landmark: "karst", diffs: 10, time: 195,
-    sky: ["#173a5e", "#3d8fa8", "#f2d492"], far: "#2e6b5e", mid: "#3d8a5f",
-    ground: "#e3d3a0", water: "#2fa8b8", sun: "#fff0b0", sunX: 0.62, sunY: 0.22,
-    props: ["boat", "palm", "bird", "flower", "stone", "kite", "flag"],
-    blurb: "Mushroom islands stand in water the colour of bottled light." },
-  { id: "toraja", name: "Tongkonan Roofs", place: "Tana Toraja, Sulawesi",
-    landmark: "toraja", diffs: 10, time: 195,
-    sky: ["#2c2a55", "#7a5570", "#f0b27a"], far: "#3d4a5e", mid: "#4f7a4a",
-    ground: "#5d8a4f", water: null, sun: "#ffe0a0", sunX: 0.88, sunY: 0.26,
-    props: ["house", "tree", "flag", "flower", "lantern", "bird", "drum"],
-    blurb: "Boat-shaped roofs ride the mist above the rice fields." },
-  { id: "malioboro", name: "Malioboro Lamps", place: "Yogyakarta, Java",
-    landmark: "street", diffs: 11, time: 210,
-    sky: ["#191338", "#4a2f63", "#c96f4a"], far: "#2e2148", mid: "#453058",
-    ground: "#3a2c4a", water: null, sun: "#f7ecd2", sunX: 0.10, sunY: 0.16,
-    props: ["lantern", "stall", "umbrella", "flag", "flower", "drum", "bird"],
-    blurb: "A thousand lamps, angkringan steam, and the evening crowd." }
-];
+  // Panel geometry shared by paint, input and the autotest.
+  DC.PANEL = { w: 600, h: 500, y: 118, leftX: 24, rightX: 656 };
+  DC.W = 1280; DC.H = 720;
 
-DC.DIFFICULTIES = [
-  { id: "relaxed", name: "Relaxed", timeMul: 0, hints: 5, hitR: 44,
-    note: "No clock. Five hints. A gentle hunt." },
-  { id: "classic", name: "Classic", timeMul: 1, hints: 3, hitR: 38,
-    note: "The scene clock, three hints, wrong clicks cost 5s." },
-  { id: "expert", name: "Expert", timeMul: 0.62, hints: 2, hitR: 30,
-    note: "A short clock, two hints, a tighter mark." }
-];
-
-DC.totalDifferences = function () {
-  var sum = 0;
-  for (var i = 0; i < DC.SCENES.length; i++) sum += DC.SCENES[i].diffs;
-  return sum;
-};
-
-// Deterministic seeded random so both panels — and every screenshot —
-// agree prop for prop. Same seed, same scene, every run.
-DC.seededRandom = function (seed) {
-  var s = seed >>> 0;
-  return function () {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
+  DC.DIFFICULTIES = {
+    relaxed: { label: 'Relaxed', time: 0, hints: 5, radius: 48, note: 'No timer, 5 hints' },
+    classic: { label: 'Classic', time: 150, hints: 3, radius: 40, note: '150s, 3 hints' },
+    expert:  { label: 'Expert',  time: 95,  hints: 2, radius: 30, note: '95s, 2 hints, tight clicks' }
   };
-};
 
-DC.sceneSeed = function (sceneIndex) {
-  return 20261215 + sceneIndex * 7919;
-};
+  // sky: [top, horizon]; far/mid: silhouette layers; ground/water: foreground.
+  DC.SCENES = [
+    { id: 'borobudur', name: 'Borobudur at Dawn', sub: 'Central Java', diffs: 7, seed: 1101,
+      sky: ['#2b3a67', '#f2a65a'], far: '#4a4e7a', mid: '#3d5a4c', ground: '#2e4a38', water: null,
+      landmark: 'borobudur', mix: ['tree', 'lantern', 'bird', 'flower', 'rock', 'flag', 'palm'] },
+    { id: 'bali', name: 'Bali Rice Terraces', sub: 'Tegalalang Gate', diffs: 7, seed: 2202,
+      sky: ['#1d5c63', '#f7d08a'], far: '#2e7d6b', mid: '#57a773', ground: '#3f8f5f', water: '#9fd8c9',
+      landmark: 'bali', mix: ['palm', 'kite', 'bird', 'flower', 'lantern', 'flag', 'umbrella'] },
+    { id: 'batik', name: 'Batik Market', sub: 'Solo Cloth Stalls', diffs: 8, seed: 3303,
+      sky: ['#5b2a5e', '#f4a259'], far: '#6d3b63', mid: '#8a4b3a', ground: '#5e3a2e', water: null,
+      landmark: 'market', mix: ['stall', 'umbrella', 'lantern', 'flag', 'flower', 'kite', 'bird'] },
+    { id: 'prau', name: 'Prau Harbour', sub: 'Sunda Kelapa', diffs: 8, seed: 4404,
+      sky: ['#274060', '#e8b04b'], far: '#33526e', mid: '#2a6f77', ground: '#7a5c3e', water: '#1f6f8b',
+      landmark: 'harbour', mix: ['boat', 'bird', 'lantern', 'flag', 'rock', 'palm', 'kite'] },
+    { id: 'toba', name: 'Lake Toba', sub: 'Samosir Island', diffs: 9, seed: 5505,
+      sky: ['#35507a', '#f6c177'], far: '#47617f', mid: '#3e6b5e', ground: '#31594a', water: '#2e7fa8',
+      landmark: 'toba', mix: ['house', 'boat', 'palm', 'bird', 'flower', 'lantern', 'rock'] },
+    { id: 'wayang', name: 'Wayang Stage', sub: 'Gamelan Night', diffs: 9, seed: 6606,
+      sky: ['#241a3f', '#8a4b6e'], far: '#38295c', mid: '#4a2f4f', ground: '#33241f', water: null,
+      landmark: 'wayang', mix: ['gong', 'lantern', 'flag', 'flower', 'bird', 'kite', 'umbrella'] },
+    { id: 'komodo', name: 'Komodo Island', sub: 'Dry Savanna Hills', diffs: 9, seed: 7707,
+      sky: ['#7a3b2e', '#f2c14e'], far: '#9c6642', mid: '#b0894a', ground: '#8a6d3b', water: '#3a9db5',
+      landmark: 'komodo', mix: ['komodo', 'rock', 'tree', 'bird', 'flower', 'flag', 'palm'] },
+    { id: 'bromo', name: 'Mount Bromo', sub: 'Sea of Sand', diffs: 10, seed: 8808,
+      sky: ['#3a2b52', '#e76f51'], far: '#5c4468', mid: '#6e5648', ground: '#4c3a34', water: null,
+      landmark: 'bromo', mix: ['rock', 'tree', 'lantern', 'bird', 'flag', 'flower', 'kite'] },
+    { id: 'prambanan', name: 'Prambanan Spires', sub: 'Yogyakarta', diffs: 10, seed: 9909,
+      sky: ['#2e4057', '#f0a868'], far: '#46586e', mid: '#3f6250', ground: '#2f4f3e', water: null,
+      landmark: 'prambanan', mix: ['tree', 'lantern', 'bird', 'flower', 'flag', 'rock', 'palm'] },
+    { id: 'rajaampat', name: 'Raja Ampat', sub: 'Karst Lagoon', diffs: 10, seed: 10110,
+      sky: ['#14546e', '#a8e0d0'], far: '#1f7a6d', mid: '#2a9d7a', ground: '#e8d8a8', water: '#17a2b8',
+      landmark: 'rajaampat', mix: ['boat', 'palm', 'bird', 'rock', 'flower', 'kite', 'lantern'] },
+    { id: 'toraja', name: 'Tongkonan Roofs', sub: 'Tana Toraja', diffs: 10, seed: 11111,
+      sky: ['#4a3a5e', '#f2b879'], far: '#5e527a', mid: '#4f7259', ground: '#3d5c44', water: null,
+      landmark: 'toraja', mix: ['house', 'tree', 'flag', 'flower', 'lantern', 'bird', 'rock'] },
+    { id: 'malioboro', name: 'Malioboro Night', sub: 'Yogyakarta Street', diffs: 11, seed: 12112,
+      sky: ['#1f2a4d', '#c96f4a'], far: '#2f3a63', mid: '#54405a', ground: '#3a3348', water: null,
+      landmark: 'malioboro', mix: ['lantern', 'stall', 'umbrella', 'flag', 'bird', 'flower', 'kite'] }
+  ];
+
+  DC.totalDifferences = function () {
+    return DC.SCENES.reduce(function (sum, s) { return sum + s.diffs; }, 0);
+  };
+})();

@@ -1,147 +1,183 @@
-// main.js — boots Dua Cermin Nusantara: wires input, runs the frame
-// loop, and provides deterministic ?shot= hooks for screenshots plus a
-// ?autotest=1 play-test that exercises find, miss, hint, gong, scene
-// completion and the next scene, reporting into #autotest-result.
-"use strict";
-var DC = window.DC || (window.DC = {});
+// Entry point: canvas loop, panel framing, deterministic screenshot hooks
+// (?shot=cover|map|codex|expert) and the self-test (?autotest=1) that
+// plays the game against itself and reports into #autotest-result.
+(function () {
+  'use strict';
+  var DC = window.DC = window.DC || {};
+  var S = DC.state;
+  var canvas = document.getElementById('game');
+  var c = canvas.getContext('2d');
+  DC.bindInput(canvas);
 
-DC.setupShot = function (state, shot) {
-  state.save.unlocked = 12;
-  if (shot === "cover" || shot === "1") {
-    // Borobudur, three rings found, four still hidden, counter loud.
-    DC.startScene(state, 0, DC.DIFFICULTIES[1]);
-    state.differences.slice(0, 3).forEach(function (d) { d.found = true; });
-    state.score = 375; state.streak = 3; state.gong = 2;
-    state.timeLeft = 104; state.hintsLeft = 3;
-    state.loupe = { x: 420, y: 330, side: 1, visible: true };
-    DC.say(state, "Found — the lantern went dark  (+150)   4 to go", 999999);
-  } else if (shot === "map" || shot === "2") {
-    state.screen = "map";
-    state.save.stars = { borobudur: 3, bali: 3, batik: 2, prau: 2, toba: 1 };
-    state.save.best = { borobudur: 1240, bali: 1180, batik: 990 };
-    state.save.totalFound = 41;
-  } else if (shot === "codex" || shot === "3") {
-    state.screen = "codex";
-  } else if (shot === "expert" || shot === "4") {
-    // Bromo on Expert: red clock, hint ring up, gong echo glowing.
-    DC.startScene(state, 7, DC.DIFFICULTIES[2]);
-    state.differences.slice(0, 6).forEach(function (d) { d.found = true; });
-    state.score = 925; state.streak = 2; state.gong = 2;
-    state.timeLeft = 13; state.hintsLeft = 1;
-    var rest = state.differences.filter(function (d) { return !d.found; });
-    var hinted = rest.filter(function (d) {
-      return d.x > 90 && d.x < 510 && d.y > 80 && d.y < 420;
-    })[0] || rest[0];
-    state.hintRing = { x: hinted.x, y: hinted.y, until: 999999999 };
-    state.gongEcho = { quarter: 3, until: 999999999 };
-    state.loupe = { x: 180, y: 150, side: 0, visible: true };
-    DC.say(state, "CERMIN GONG! Its echo lights one quarter  (+10s)", 999999);
+  function drawPlay(now, t) {
+    DC.drawBackdrop(c);
+    DC.drawHud(c, now);
+    var shake = now < S.shakeUntil ? Math.sin(now / 18) * 5 : 0;
+    [[DC.PANEL.leftX, S.built.left, 'ORIGINAL'],
+     [DC.PANEL.rightX, S.built.right, 'MIRROR']].forEach(function (panel) {
+      var px = panel[0] + shake;
+      c.save();
+      c.beginPath(); c.rect(px, DC.PANEL.y, DC.PANEL.w, DC.PANEL.h); c.clip();
+      c.translate(px, DC.PANEL.y);
+      DC.paintPanel(c, DC.SCENES[S.sceneIdx], panel[1], t);
+      c.restore();
+      c.strokeStyle = '#c9a44a'; c.lineWidth = 4;
+      c.strokeRect(px, DC.PANEL.y, DC.PANEL.w, DC.PANEL.h);
+      DC.roundRect(c, px + 12, DC.PANEL.y + 10, 118, 30, 8, 'rgba(27,20,48,0.78)');
+      DC.text(c, panel[2], px + 71, DC.PANEL.y + 31, 17, '#ffd166', 'center');
+    });
+    DC.drawFoundRings(c, now);
+    // Keyboard loupe: brass ring with crosshair on the active panel.
+    if (S.loupe.visible && !S.over && !S.paused) {
+      var lx = (S.loupe.panel === 0 ? DC.PANEL.leftX : DC.PANEL.rightX) + S.loupe.x;
+      var ly = DC.PANEL.y + S.loupe.y;
+      c.beginPath(); c.arc(lx, ly, 34, 0, Math.PI * 2);
+      c.strokeStyle = '#f8f3e3'; c.lineWidth = 3; c.stroke();
+      c.strokeStyle = 'rgba(248,243,227,0.7)'; c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(lx - 44, ly); c.lineTo(lx - 14, ly);
+      c.moveTo(lx + 14, ly); c.lineTo(lx + 44, ly);
+      c.moveTo(lx, ly - 44); c.lineTo(lx, ly - 14);
+      c.moveTo(lx, ly + 14); c.lineTo(lx, ly + 44); c.stroke();
+      c.beginPath(); c.arc(lx + 26, ly + 26, 5, 0, Math.PI * 2);
+      c.fillStyle = '#c9a44a'; c.fill();
+    }
+    DC.drawOverlay(c);
   }
-};
 
-DC.runAutotest = function (state) {
-  var results = [];
-  function check(name, ok) { results.push((ok ? "PASS " : "FAIL ") + name); }
-  check("12 scenes", DC.SCENES.length === 12);
-  check("108 differences total", DC.totalDifferences() === 108);
-  DC.startScene(state, 0, DC.DIFFICULTIES[1]);
-  check("scene 1 has 7 differences", state.differences.length === 7);
-  check("counter starts at 7", DC.remainingCount(state.differences) === 7);
-  var first = state.differences[0];
-  var verdict = DC.markAt(state, first.x, first.y, 1);
-  check("clicking a difference finds it", verdict === "found");
-  check("counter drops to 6", DC.remainingCount(state.differences) === 6);
-  check("score rises", state.score > 0);
-  var timeBefore = state.timeLeft;
-  var missVerdict = DC.markAt(state, 6, 494, 0);
-  check("clicking empty ground misses", missVerdict === "miss");
-  check("miss costs 5 seconds", state.timeLeft === timeBefore - 5);
-  check("miss breaks the streak", state.streak === 0);
-  var hintsBefore = state.hintsLeft;
-  check("hint spends and rings", DC.useHint(state) === true &&
-    state.hintsLeft === hintsBefore - 1 && state.hintRing !== null);
-  // Three finds in a row strike the Cermin Gong.
-  var rest = state.differences.filter(function (d) { return !d.found; });
-  DC.markAt(state, rest[0].x, rest[0].y, 0);
-  DC.markAt(state, rest[1].x, rest[1].y, 1);
-  var timePreGong = state.timeLeft;
-  DC.markAt(state, rest[2].x, rest[2].y, 0);
-  check("three in a row strike the gong", state.gongEcho !== null);
-  check("gong adds 10 seconds", state.timeLeft === timePreGong + 10);
-  // Finish the scene, then move to the next.
-  state.differences.filter(function (d) { return !d.found; })
-    .forEach(function (d) { DC.markAt(state, d.x, d.y, 1); });
-  check("scene completes as won", state.finished === "won");
-  check("stars recorded", (state.save.stars.borobudur || 0) >= 1);
-  check("next scene unlocks and starts", DC.nextScene(state) === true &&
-    state.sceneIndex === 1 && state.screen === "play");
-  check("scene 2 has 7 differences", state.differences.length === 7);
-  // Keyboard path: loupe + Enter marks.
-  var target = state.differences[0];
-  state.loupe = { x: target.x, y: target.y, side: 0, visible: true };
-  DC.handleKey(state, "Enter");
-  check("keyboard Enter marks a find", target.found === true);
-  DC.handleKey(state, "h");
-  check("keyboard H hints", state.hintRing !== null);
-  // Timer expiry loses.
-  DC.startScene(state, 2, DC.DIFFICULTIES[2]);
-  state.timeLeft = 0.01;
-  DC.tick(state, 100);
-  check("clock expiry loses the scene", state.finished === "lost");
-  // Every scene builds its full difference set.
-  var allBuilt = true;
-  for (var i = 0; i < DC.SCENES.length; i++) {
-    DC.startScene(state, i, DC.DIFFICULTIES[1]);
-    if (state.differences.length !== DC.SCENES[i].diffs) allBuilt = false;
-  }
-  check("every scene builds its differences", allBuilt);
-  DC.startScene(state, 0, DC.DIFFICULTIES[1]);
-  state.differences.slice(0, 3).forEach(function (d) { d.found = true; });
-  var el = document.getElementById("autotest-result");
-  var failed = results.filter(function (r) { return r.indexOf("FAIL") === 0; });
-  el.textContent = "AUTOTEST " + (failed.length ? "FAIL" : "PASS") + " " +
-    results.length + " checks\n" + results.join("\n");
-  window.__autotest = el.textContent;
-  return el.textContent;
-};
-
-DC.boot = function () {
-  var canvas = document.getElementById("game");
-  var ctx = canvas.getContext("2d");
-  var state = DC.newGame();
-  DC.state = state;
-  DC.attachInput(canvas, state);
-  var params = new URLSearchParams(window.location.search);
-  if (params.has("shot")) {
-    // Screenshot framing: canvas fills the window exactly, no page chrome.
-    var wrap = document.getElementById("wrap");
-    wrap.style.maxWidth = "none"; wrap.style.padding = "0";
-    canvas.style.border = "none"; canvas.style.borderRadius = "0";
-    document.querySelector("p.howto").style.display = "none";
-    DC.setupShot(state, params.get("shot"));
-    state.now = 5000;
-    DC.render(ctx, state);
-    window.__shotReady = true;
-    return;
-  }
-  if (params.has("autotest")) {
-    DC.runAutotest(state);
-    DC.render(ctx, state);
-    return;
-  }
   var last = performance.now();
-  function frame(t) {
-    var dt = Math.min(100, t - last);
-    last = t;
-    DC.tick(state, dt);
-    DC.render(ctx, state);
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    DC.tick(dt, now);
+    var t = S.frozen ? 2.4 : now / 1000;
+    if (S.screen === 'map') DC.drawMap(c, t);
+    else if (S.screen === 'codex') DC.drawCodex(c, t);
+    else drawPlay(now, t);
     requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
-};
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", DC.boot);
-} else {
-  DC.boot();
-}
+  // --- Deterministic screenshot staging -----------------------------------
+  function stageShot(name) {
+    S.frozen = true;
+    if (name === 'cover') {
+      DC.startScene(0, 'classic');
+      [0, 1, 2].forEach(function (i) { S.found[i] = true; });
+      S.foundCount = 3; S.score = 375; S.streak = 2; S.gongMeter = 2;
+      S.timeLeft = 96; S.hintsLeft = 3;
+      DC.say('Found! +125 · 4 left · streak x2 — one more strikes the gong.');
+      S.messageUntil = performance.now() + 1e9;
+    } else if (name === 'map') {
+      DC.save.unlocked = 8; DC.save.totalFound = 41;
+      DC.save.stars = { borobudur: 3, bali: 3, batik: 2, prau: 2, toba: 1, wayang: 2 };
+      S.screen = 'map'; S.difficulty = 'classic';
+    } else if (name === 'codex') {
+      DC.save.stars = { borobudur: 3, bali: 2, batik: 2, prau: 1, toba: 2 };
+      S.screen = 'codex';
+    } else if (name === 'expert') {
+      DC.save.unlocked = 12;
+      DC.startScene(7, 'expert');
+      [0, 1].forEach(function (i) { S.found[i] = true; });
+      S.foundCount = 2; S.score = 260; S.streak = 3; S.gongMeter = 0;
+      S.timeLeft = 12; S.hintsLeft = 1;
+      var d = S.built.diffs[4];
+      S.hintIdx = d.index; S.hintUntil = performance.now() + 1e9;
+      S.gongEcho = { x: d.x < 300 ? 0 : 300, y: d.y < 250 ? 0 : 250,
+                     until: performance.now() + 1e9 };
+      DC.say('CERMIN GONG! Echo lights a quadrant · +10s');
+      S.messageUntil = performance.now() + 1e9;
+    }
+  }
+
+  // --- Self-test: plays real hunts through the public functions -----------
+  function autotest() {
+    var checks = 0, failures = [];
+    function ok(cond, label) { checks++; if (!cond) failures.push(label); }
+    DC.save.unlocked = 12;
+
+    ok(DC.SCENES.length === 12, '12 scenes');
+    ok(DC.totalDifferences() === 108, '108 total differences');
+    DC.SCENES.forEach(function (scene, i) {
+      var built = DC.buildScene(scene);
+      ok(built.diffs.length === scene.diffs, 'scene ' + i + ' diff count');
+      ok(built.left.length >= 26, 'scene ' + i + ' prop density');
+      var types = {};
+      built.diffs.forEach(function (d) { types[d.type] = true; });
+      ok(Object.keys(types).length >= 5, 'scene ' + i + ' lie variety');
+    });
+
+    DC.startScene(0, 'classic');
+    var d0 = S.built.diffs[0];
+    ok(DC.markAt(0, d0.x, d0.y) === 'found', 'correct click finds');
+    ok(DC.remaining() === 6 && S.foundCount === 1, 'counter drops');
+    ok(DC.markAt(1, d0.x, d0.y) === 'already', 're-click is already');
+    var timeBefore = S.timeLeft, scoreBefore = S.score;
+    // A far corner guaranteed empty of unfound diffs within radius.
+    var empty = null;
+    for (var gx = 20; gx < 600 && !empty; gx += 20)
+      for (var gy = 20; gy < 500 && !empty; gy += 20)
+        if (S.built.diffs.every(function (d) {
+          return S.found[d.index] ||
+            Math.hypot(d.x - gx, d.y - gy) > 60;
+        })) empty = { x: gx, y: gy };
+    ok(DC.markAt(0, empty.x, empty.y) === 'miss', 'wrong click misses');
+    ok(Math.abs((timeBefore - S.timeLeft) - 5) < 0.01, 'miss costs 5s');
+    ok(scoreBefore - S.score === 40 && S.streak === 0, 'miss costs 40 + streak');
+
+    var hintsBefore = S.hintsLeft;
+    ok(DC.useHint() === true && S.hintsLeft === hintsBefore - 1 && S.hintIdx >= 0,
+       'hint rings a difference');
+
+    // Gong: three straight finds grant +10s and an echo quadrant.
+    DC.startScene(1, 'classic');
+    var t0 = S.timeLeft;
+    [0, 1, 2].forEach(function (i) {
+      var d = S.built.diffs[i]; DC.markAt(i % 2, d.x, d.y);
+    });
+    ok(S.timeLeft === t0 + 10, 'gong grants +10s');
+    ok(S.gongEcho !== null && S.gongMeter === 0, 'gong echo lit');
+
+    // Finish the scene -> win, stars, unlock; then next scene.
+    S.built.diffs.forEach(function (d) {
+      if (!S.found[d.index]) DC.markAt(0, d.x, d.y);
+    });
+    ok(S.over && S.won && S.stars >= 1, 'scene completes with stars');
+    DC.doAction('next');
+    ok(S.sceneIdx === 2 && S.screen === 'play' && !S.over, 'next scene starts');
+
+    // Keyboard: loupe + Enter marks, H hints, Tab swaps panel.
+    var kd = S.built.diffs[0];
+    S.loupe = { panel: 1, x: kd.x, y: kd.y, visible: true };
+    DC.handleKey('Enter');
+    ok(S.foundCount === 1, 'keyboard Enter marks');
+    DC.handleKey('Tab'); ok(S.loupe.panel === 0, 'Tab swaps panel');
+    var hb = S.hintsLeft; DC.handleKey('h');
+    ok(S.hintsLeft === hb - 1, 'H spends a hint');
+    DC.handleKey('p'); ok(S.paused, 'P pauses');
+    DC.handleKey('p'); ok(!S.paused, 'P resumes');
+
+    // Timer expiry loses; Relaxed never does.
+    DC.startScene(3, 'expert');
+    S.timeLeft = 0.01; DC.tick(0.1, performance.now());
+    ok(S.over && !S.won, 'timer expiry loses');
+    DC.startScene(3, 'relaxed');
+    DC.tick(5, performance.now());
+    ok(!S.over, 'relaxed has no clock');
+
+    // Map + codex screens render without throwing.
+    S.screen = 'map'; DC.drawMap(c, 1);
+    S.screen = 'codex'; DC.drawCodex(c, 1);
+    DC.startScene(0, 'classic'); drawPlay(performance.now(), 1);
+    ok(true, 'all screens render');
+
+    var el = document.getElementById('autotest-result');
+    el.textContent = failures.length
+      ? 'AUTOTEST FAIL ' + failures.join('; ')
+      : 'AUTOTEST PASS ' + checks + ' checks';
+    document.title = el.textContent;
+  }
+
+  var params = new URLSearchParams(location.search);
+  if (params.get('shot')) stageShot(params.get('shot'));
+  requestAnimationFrame(frame);
+  if (params.get('autotest')) autotest();
+})();

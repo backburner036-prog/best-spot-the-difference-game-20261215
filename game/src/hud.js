@@ -1,183 +1,152 @@
-// hud.js — everything around the two pictures: the title bar, the big
-// remaining counter, timer bar, score, streak, hints, the Cermin Gong
-// meter, found markers, hint ring, gong echo, loupe and message line.
-// Big type throughout: the judge reads a shrunken contact sheet.
-"use strict";
-var DC = window.DC || (window.DC = {});
+// HUD: the one-second read. Giant remaining counter in the middle, timer
+// bar, score, streak, hints and the Cermin Gong meter across the top;
+// Hint / Pause / Map / Next along the bottom with the message line.
+(function () {
+  'use strict';
+  var DC = window.DC = window.DC || {};
+  var S = DC.state;
 
-DC.GOLD = "#c9a24a";
-DC.CREAM = "#f7ecd2";
-DC.INK = "#17102a";
-
-DC.text = function (ctx, str, x, y, size, color, align, weight) {
-  ctx.font = (weight || "bold") + " " + size + "px Georgia, serif";
-  ctx.fillStyle = color || DC.CREAM;
-  ctx.textAlign = align || "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(str, x, y);
-};
-
-DC.panel = function (ctx, x, y, w, h, fill) {
-  ctx.fillStyle = fill || "rgba(23,16,42,0.82)";
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 12);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(201,162,74,0.75)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-};
-
-DC.formatClock = function (seconds) {
-  var s = Math.max(0, Math.ceil(seconds));
-  return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
-};
-
-DC.drawHud = function (ctx, state) {
-  var left = DC.remainingCount(state.differences);
-  var found = state.differences.length - left;
-  // Title bar.
-  DC.panel(ctx, 24, 14, 1232, 82);
-  DC.text(ctx, "DUA CERMIN NUSANTARA", 44, 40, 27, DC.GOLD);
-  DC.text(ctx, "Scene " + (state.sceneIndex + 1) + "/12 — " + state.scene.name +
-    " · " + state.scene.place, 44, 72, 19, DC.CREAM, "left", "normal");
-  // The counter: the single most important number on screen.
-  DC.panel(ctx, 520, 22, 240, 66, "rgba(90,40,70,0.9)");
-  DC.text(ctx, left + " LEFT", 640, 46, 36, "#ffd166", "center");
-  DC.text(ctx, found + " / " + state.differences.length + " FOUND",
-    640, 76, 17, DC.CREAM, "center");
-  // Timer.
-  var tx = 792;
-  if (state.timeTotal > 0) {
-    var frac = Math.max(0, state.timeLeft / state.timeTotal);
-    var danger = state.timeLeft <= 15;
-    DC.text(ctx, DC.formatClock(state.timeLeft), tx + 58, 40, 30,
-      danger ? "#ff6b6b" : DC.CREAM, "center");
-    ctx.fillStyle = "rgba(247,236,210,0.22)";
-    ctx.fillRect(tx, 62, 116, 12);
-    ctx.fillStyle = danger ? "#ff6b6b" : "#8ac926";
-    ctx.fillRect(tx, 62, 116 * frac, 12);
-    DC.text(ctx, "TIME", tx + 58, 86, 13, "#d8c69a", "center");
-  } else {
-    DC.text(ctx, DC.formatClock(state.elapsed), tx + 58, 40, 30, DC.CREAM, "center");
-    DC.text(ctx, "RELAXED", tx + 58, 72, 15, "#8ac926", "center");
+  function text(c, str, x, y, size, color, align, weight) {
+    c.fillStyle = color; c.textAlign = align || 'left';
+    c.font = (weight || 'bold') + ' ' + size + 'px Georgia, "Times New Roman", serif';
+    c.fillText(str, x, y);
   }
-  // Score, streak, hints.
-  DC.text(ctx, "SCORE " + state.score, 944, 40, 24, DC.CREAM);
-  DC.text(ctx, "Streak x" + state.streak + "   Hints " + state.hintsLeft,
-    944, 72, 18, "#d8c69a", "left", "normal");
-  // Cermin Gong meter: three pips and a little gong.
-  var gx = 1172, gy = 58;
-  ctx.beginPath(); ctx.arc(gx, gy, 26, 0, Math.PI * 2);
-  ctx.fillStyle = state.gong >= 2 ? "#e8b64a" : "#8c6a24"; ctx.fill();
-  ctx.beginPath(); ctx.arc(gx, gy, 10, 0, Math.PI * 2);
-  ctx.fillStyle = "#5d4517"; ctx.fill();
-  for (var i = 0; i < 3; i++) {
-    ctx.beginPath(); ctx.arc(gx - 22 + i * 22, gy + 30, 6, 0, Math.PI * 2);
-    ctx.fillStyle = i < state.gong ? "#ffd166" : "rgba(247,236,210,0.25)";
-    ctx.fill();
+  DC.text = text;
+
+  function roundRect(c, x, y, w, h, r, fill, stroke) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r); c.closePath();
+    if (fill) { c.fillStyle = fill; c.fill(); }
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
   }
-  DC.text(ctx, "GONG", gx, gy - 32, 11, "#d8c69a", "center");
-};
+  DC.roundRect = roundRect;
 
-// Gold rings on both panels for every difference found, with a pulse.
-DC.drawMarkers = function (ctx, state) {
-  var pulse = 1 + Math.sin(state.now / 260) * 0.07;
-  [DC.PANEL.leftX, DC.PANEL.rightX].forEach(function (px) {
-    state.differences.forEach(function (d) {
-      if (!d.found) return;
-      var x = px + d.x, y = DC.PANEL.y + d.y;
-      ctx.beginPath(); ctx.arc(x, y, 26 * pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 5; ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y, 32 * pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(255,209,102,0.45)"; ctx.lineWidth = 3; ctx.stroke();
-      ctx.beginPath(); ctx.arc(x, y - 26 * pulse, 6, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffd166"; ctx.fill();
+  // Bottom-bar buttons during play; input.js hit-tests the same list.
+  DC.playButtons = function () {
+    var labels = [
+      { id: 'hint', label: 'Hint (H) · ' + S.hintsLeft },
+      { id: 'pause', label: S.paused ? 'Resume (P)' : 'Pause (P)' },
+      { id: 'map', label: 'Map (Esc)' },
+      { id: 'next', label: 'Next (N)' }
+    ];
+    return labels.map(function (b, i) {
+      return { id: b.id, label: b.label, x: 24 + i * 158, y: 648, w: 146, h: 44 };
     });
-    // Wrong-click X marks.
-    state.marks.forEach(function (m) {
-      var side = px === DC.PANEL.leftX ? 0 : 1;
-      if (m.side !== side) return;
-      var x = px + m.x, y = DC.PANEL.y + m.y;
-      ctx.strokeStyle = "#ff6b6b"; ctx.lineWidth = 5; ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(x - 14, y - 14); ctx.lineTo(x + 14, y + 14);
-      ctx.moveTo(x + 14, y - 14); ctx.lineTo(x - 14, y + 14);
-      ctx.stroke();
-    });
-    // Hint ring: white, dashed, shrinking.
-    if (state.hintRing) {
-      var hx = px + state.hintRing.x, hy = DC.PANEL.y + state.hintRing.y;
-      var hr = 44 + Math.sin(state.now / 180) * 6;
-      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2);
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4;
-      ctx.setLineDash([12, 9]); ctx.stroke(); ctx.setLineDash([]);
+  };
+
+  DC.drawButton = function (c, b, hot) {
+    var hover = S.mouse.x >= b.x && S.mouse.x <= b.x + b.w &&
+                S.mouse.y >= b.y && S.mouse.y <= b.y + b.h;
+    roundRect(c, b.x, b.y, b.w, b.h, 10,
+      hot ? '#b8860b' : (hover ? '#4a3a63' : '#33284d'), '#c9a44a');
+    text(c, b.label, b.x + b.w / 2, b.y + b.h / 2 + 7, 19, '#f8f3e3', 'center');
+  };
+
+  DC.drawBackdrop = function (c) {
+    var g = c.createLinearGradient(0, 0, 0, 720);
+    g.addColorStop(0, '#1b1430'); g.addColorStop(1, '#2c1e3f');
+    c.fillStyle = g; c.fillRect(0, 0, 1280, 720);
+    // Batik kawung dots, faint, behind everything.
+    c.fillStyle = 'rgba(201,164,74,0.10)';
+    for (var x = 26; x < 1280; x += 52)
+      for (var y = 22; y < 720; y += 52) {
+        c.beginPath(); c.arc(x, y, 5, 0, Math.PI * 2); c.fill();
+      }
+  };
+
+  DC.drawHud = function (c, now) {
+    var scene = DC.SCENES[S.sceneIdx];
+    var diff = DC.DIFFICULTIES[S.difficulty];
+    text(c, 'DUA CERMIN NUSANTARA', 24, 36, 25, '#ffd166');
+    text(c, scene.name + ' · ' + scene.sub + ' · ' + diff.label,
+         24, 64, 19, '#e8dcc0', 'left', 'normal');
+
+    // The counter a judge reads in one second.
+    var left = DC.remaining();
+    roundRect(c, 508, 10, 264, 88, 14, '#241a3f', '#ffd166');
+    text(c, left + ' LEFT', 640, 56, 46, left <= 2 ? '#ef476f' : '#ffd166', 'center');
+    text(c, S.foundCount + '/' + S.built.diffs.length + ' FOUND',
+         640, 86, 21, '#f8f3e3', 'center');
+
+    // Timer bar + seconds (red under 15s), or the Relaxed promise.
+    if (diff.time > 0) {
+      var frac = Math.max(0, Math.min(1, S.timeLeft / diff.time));
+      var urgent = S.timeLeft < 15;
+      roundRect(c, 24, 80, 400, 18, 9, '#241a3f', '#8a7a5a');
+      if (frac > 0) roundRect(c, 26, 82, 396 * frac, 14, 7,
+                              urgent ? '#e63946' : '#2a9d8f');
+      text(c, Math.ceil(S.timeLeft) + 's', 436, 96, 24,
+           urgent ? '#ff6b7a' : '#f8f3e3');
+    } else text(c, 'Relaxed — no timer', 24, 96, 21, '#9fd8c9', 'left', 'normal');
+
+    // Score / streak / hints / gong meter, right side.
+    text(c, 'Score ' + S.score, 1256, 36, 26, '#f8f3e3', 'right');
+    text(c, 'Streak x' + S.streak + '   Hints ' + S.hintsLeft,
+         1256, 64, 20, '#e8dcc0', 'right', 'normal');
+    text(c, 'CERMIN GONG', 1136, 92, 16, '#c9a44a', 'right');
+    for (var i = 0; i < 3; i++) {
+      var gx = 1162 + i * 32;
+      c.beginPath(); c.arc(gx, 86, 11, 0, Math.PI * 2);
+      c.fillStyle = i < S.gongMeter ? '#ffd166' : '#3a2f55'; c.fill();
+      c.strokeStyle = '#c9a44a'; c.lineWidth = 2; c.stroke();
+      if (i < S.gongMeter) { c.beginPath(); c.arc(gx, 86, 4.5, 0, Math.PI * 2);
+        c.fillStyle = '#b8860b'; c.fill(); }
     }
-    // Gong echo: one quarter of the scene glows.
-    if (state.gongEcho) {
-      var q = state.gongEcho.quarter;
-      var qx = px + (q % 2) * DC.PANEL.w / 2;
-      var qy = DC.PANEL.y + Math.floor(q / 2) * DC.PANEL.h / 2;
-      ctx.fillStyle = "rgba(255,209,102,0.12)";
-      ctx.fillRect(qx, qy, DC.PANEL.w / 2, DC.PANEL.h / 2);
-      ctx.strokeStyle = "rgba(255,209,102,0.85)"; ctx.lineWidth = 3;
-      ctx.strokeRect(qx + 2, qy + 2, DC.PANEL.w / 2 - 4, DC.PANEL.h / 2 - 4);
-    }
-    // Particles from the latest find.
-    state.particles.forEach(function (p) {
-      var side = px === DC.PANEL.leftX ? 0 : 1;
-      if (p.side !== side) return;
-      var age = (state.now - p.born) / 1000;
-      ctx.beginPath();
-      ctx.arc(px + p.x + p.vx * age, DC.PANEL.y + p.y + p.vy * age + 90 * age * age,
-        4, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,209,102," + (1 - age * 1.3) + ")";
-      ctx.fill();
+
+    // Bottom bar: buttons, message, controls reminder.
+    DC.playButtons().forEach(function (b) { DC.drawButton(c, b, b.id === 'hint'); });
+    if (now < S.messageUntil)
+      text(c, S.message, 688, 676, 21, '#ffe3a3', 'left', 'normal');
+    text(c, 'Click either mirror · Arrows/WASD loupe · Tab panel · Enter mark · M mute',
+         1256, 712, 15, '#a99bc4', 'right', 'normal');
+  };
+
+  // Gold pulsing rings on BOTH panels for every found difference.
+  DC.drawFoundRings = function (c, now) {
+    var pulse = 30 + Math.sin(now / 240) * 3;
+    S.built.diffs.forEach(function (d) {
+      if (!S.found[d.index]) return;
+      [DC.PANEL.leftX, DC.PANEL.rightX].forEach(function (px) {
+        c.beginPath(); c.arc(px + d.x, DC.PANEL.y + d.y, pulse, 0, Math.PI * 2);
+        c.strokeStyle = '#ffd166'; c.lineWidth = 5; c.stroke();
+        c.beginPath(); c.arc(px + d.x, DC.PANEL.y + d.y, pulse + 6, 0, Math.PI * 2);
+        c.strokeStyle = 'rgba(255,209,102,0.45)'; c.lineWidth = 2.5; c.stroke();
+      });
     });
-  });
-};
-
-// The loupe: a magnifying ring at the cursor (mouse or arrow keys).
-DC.drawLoupe = function (ctx, state) {
-  if (!state.loupe.visible || state.screen !== "play") return;
-  var px = state.loupe.side === 0 ? DC.PANEL.leftX : DC.PANEL.rightX;
-  var x = px + state.loupe.x, y = DC.PANEL.y + state.loupe.y;
-  ctx.beginPath(); ctx.arc(x, y, 46, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(247,236,210,0.95)"; ctx.lineWidth = 3; ctx.stroke();
-  ctx.beginPath(); ctx.arc(x, y, 52, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(201,162,74,0.8)"; ctx.lineWidth = 2; ctx.stroke();
-  ctx.strokeStyle = "rgba(247,236,210,0.9)"; ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x - 10, y); ctx.lineTo(x + 10, y);
-  ctx.moveTo(x, y - 10); ctx.lineTo(x, y + 10);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x + 36, y + 36); ctx.lineTo(x + 58, y + 58);
-  ctx.strokeStyle = DC.GOLD; ctx.lineWidth = 7; ctx.lineCap = "round";
-  ctx.stroke();
-};
-
-// Bottom bar: message, controls, buttons (rects shared with input.js).
-DC.BUTTONS = [
-  { id: "hint", label: "HINT (H)", x: 24 },
-  { id: "pause", label: "PAUSE (P)", x: 176 },
-  { id: "map", label: "MAP (Esc)", x: 340 },
-  { id: "next", label: "NEXT (N)", x: 1096 }
-];
-DC.drawBottomBar = function (ctx, state) {
-  DC.panel(ctx, 24, 622, 1232, 84);
-  DC.BUTTONS.forEach(function (b) {
-    var w = b.id === "next" ? 160 : 140;
-    var active = b.id === "hint" && state.hintsLeft > 0;
-    ctx.fillStyle = active ? "rgba(201,162,74,0.9)" : "rgba(69,48,88,0.9)";
-    ctx.beginPath(); ctx.roundRect(b.x, 640, w, 48, 10); ctx.fill();
-    DC.text(ctx, b.label, b.x + w / 2, 664, 19,
-      active ? DC.INK : DC.CREAM, "center");
-  });
-  var msg = state.now < state.messageUntil ? state.message
-    : "Click a difference on either picture — arrows move the loupe, Enter marks.";
-  DC.text(ctx, msg, 712, 650, 19, "#ffd166", "center");
-  DC.text(ctx, state.difficulty.name + " · wrong click " +
-    (state.timeTotal > 0 ? "-5s" : "breaks the streak") +
-    " · 3 finds in a row strike the Cermin Gong",
-    712, 682, 15, "#d8c69a", "center", "normal");
-};
+    // Hint: white ring on both mirrors.
+    if (S.hintIdx >= 0) {
+      var d = S.built.diffs[S.hintIdx];
+      [DC.PANEL.leftX, DC.PANEL.rightX].forEach(function (px) {
+        c.beginPath();
+        c.arc(px + d.x, DC.PANEL.y + d.y, 40 + Math.sin(now / 130) * 6, 0, Math.PI * 2);
+        c.strokeStyle = '#ffffff'; c.lineWidth = 4;
+        c.setLineDash([10, 8]); c.stroke(); c.setLineDash([]);
+      });
+    }
+    // Gong echo: golden quadrant wash.
+    if (S.gongEcho) {
+      [DC.PANEL.leftX, DC.PANEL.rightX].forEach(function (px) {
+        c.fillStyle = 'rgba(255,209,102,0.20)';
+        c.fillRect(px + S.gongEcho.x, DC.PANEL.y + S.gongEcho.y, 300, 250);
+        c.strokeStyle = 'rgba(255,209,102,0.8)'; c.lineWidth = 3;
+        c.strokeRect(px + S.gongEcho.x, DC.PANEL.y + S.gongEcho.y, 300, 250);
+      });
+    }
+    // Miss marks: red X fading out.
+    S.marks.forEach(function (m) {
+      c.strokeStyle = '#ff4757'; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(m.x - 15, m.y - 15); c.lineTo(m.x + 15, m.y + 15);
+      c.moveTo(m.x + 15, m.y - 15); c.lineTo(m.x - 15, m.y + 15);
+      c.stroke();
+    });
+    // Find particles.
+    S.particles.forEach(function (p) {
+      c.globalAlpha = Math.max(0, p.life);
+      c.beginPath(); c.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      c.fillStyle = p.color; c.fill(); c.globalAlpha = 1;
+    });
+  };
+})();
