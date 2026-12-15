@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dua Cermin Nusantara — 12 Scenes, 108 Differences, One Archipelago Hunt</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #17102a; color: #f7ecd2;
+    font-family: Georgia, "Times New Roman", serif; }
+  #wrap { max-width: 1280px; margin: 0 auto; padding: 8px; box-sizing: border-box; }
+  canvas { display: block; width: 100%; height: auto; border: 2px solid #c9a24a;
+    border-radius: 10px; background: #17102a; cursor: crosshair; }
+  p.howto { font-size: 15px; line-height: 1.55; color: #d8c69a; }
+  #autotest-result { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <p class="howto"><strong>How to play:</strong> two near-identical pictures of the archipelago
+  stand side by side. Click a difference on either picture to ring it in gold on both.
+  A wrong click costs 5 seconds. Arrow keys move the loupe, Enter or Space marks,
+  H spends a hint, N moves on, P pauses, M mutes. Three finds in a row fill the
+  <strong>Cermin Gong</strong>: the great gong strikes, its echo lights the quarter of the
+  scene where one last difference hides, and the clock gains 10 seconds.
+  Twelve scenes, 108 differences, three difficulties — find them all.</p>
+  <div id="autotest-result"></div>
+</div>
+<script src="src/scenes.js"></script>
+<script src="src/props.js"></script>
+<script src="src/paint.js"></script>
+<script src="src/differences.js"></script>
+<script src="src/state.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/screens.js"></script>
+<script src="src/input.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
