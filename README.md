@@ -63,3 +63,5 @@ only the output's previous contents, normalises permissions, and writes
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+**Docs:** [Troubleshooting](docs/TROUBLESHOOTING.md)
