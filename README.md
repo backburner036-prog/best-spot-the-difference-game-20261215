@@ -1,5 +1,7 @@
 # Dua Cermin Nusantara — 12 Scenes, 108 Differences, One Archipelago Hunt
 
+Docs: [FAQ](FAQ.md) · [AGENTS.md](AGENTS.md) · [CHANGELOG](CHANGELOG.md)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Two mirrors of the Indonesian archipelago hang side by side — but the
